@@ -123,14 +123,20 @@ jobs:
           $obsQt = (Get-Content obs-dist/obs-qt-version.txt -Raw).Trim()
           if ($obsQt -ne $env:QT_VERSION) { throw "OBS deps use Qt $obsQt but QT_VERSION is $env:QT_VERSION — obs-vst would fail to load. Set QT_VERSION to $obsQt." }
 
-      - name: Install Qt ${{ env.QT_VERSION }}
-        uses: jurplel/install-qt-action@v4
+      - name: Cache Qt ${{ env.QT_VERSION }}
+        uses: actions/cache@v4
         with:
-          version: ${{ env.QT_VERSION }}
-          arch: win64_msvc2022_64
-          modules: qtmultimedia qtwebsockets qtimageformats
-          aqtversion: "==3.3.*"
-          cache: true
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ env.QT_VERSION }}-msvc2022_64-multimedia-websockets-imageformats-${{ hashFiles('kovalive/tools/install_qt.ps1') }}
+
+      # Straight from download.qt.io with SHA-1 checks (aqtinstall 3.3 can't read Qt 6.11's
+      # per-compiler repository layout yet).
+      - name: Install Qt ${{ env.QT_VERSION }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./kovalive/tools/install_qt.ps1 -Version $env:QT_VERSION -OutDir "$env:RUNNER_TEMP\Qt" `
+            -Modules qtmultimedia,qtwebsockets,qtimageformats
 
       - name: Steinberg VST3 SDK ${{ env.VST3_SDK_TAG }} (for the VST3 host)
         shell: pwsh
