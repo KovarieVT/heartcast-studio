@@ -292,6 +292,12 @@ private Q_SLOTS:
                 best = qMax(best, hit / double(n));
                 QTest::qWait(25);
             }
+            // let the stinger finish completely before the next one replaces it
+            for (int i = 0; i < 120; ++i) {
+                OBSSourceAutoRelease active = obs_transition_get_active_source(trs);
+                if (active.Get() == sb && obs_transition_get_time(trs) >= 1.0f) break;
+                QTest::qWait(25);
+            }
             const bool landed = isBlue(renderFrame(trs).pixel(160, 90));
             qInfo("stinger %-16s best coverage %5.1f%%  %s", qPrintable(id), best * 100, landed ? "landed on new scene" : "DID NOT LAND");
             if (best < 0.97 || !landed) failures << id;

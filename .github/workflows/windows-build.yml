@@ -210,7 +210,20 @@ jobs:
             if (Test-Path "$dbg\cdb.exe") {
               & "$dbg\gflags.exe" /p /enable kovalive_engine_test.exe /full | Out-Null
               $env:_NT_SYMBOL_PATH = "$bin;${{ github.workspace }}\obs-dist\bin\64bit;${{ github.workspace }}\dist\KovaLive\obs-plugins\64bit;${{ github.workspace }}\hcbuild\bin\Release"
-              & "$dbg\cdb.exe" -g -G -lines -c ".echo ===== CRASH =====; .ecxr; kn 60; q" .\kovalive_engine_test.exe -platform windows -o "$log,txt" -o "-,txt"
+              $cdbOut = "$env:RUNNER_TEMP\engine-cdb.txt"
+              $p = Start-Process -FilePath "$dbg\cdb.exe" -NoNewWindow -PassThru -RedirectStandardOutput $cdbOut `
+                     -ArgumentList '-g', '-G', '-lines', '-c', '".echo ===== CRASH =====; .ecxr; kn 60; q"', `
+                                   '.\kovalive_engine_test.exe', '-platform', 'windows', '-o', "`"$log,txt`""
+              # A hang would otherwise just hit the step timeout with no clue: after 11 minutes,
+              # print every thread's stack (non-invasive attach), then stop the test.
+              if (-not $p.WaitForExit(11 * 60 * 1000)) {
+                $t = Get-Process kovalive_engine_test -ErrorAction SilentlyContinue | Select-Object -First 1
+                Write-Host "===== HANG: engine test still running after 11 minutes; thread stacks ====="
+                if ($t) { & "$dbg\cdb.exe" -pv -p $t.Id -lines -c "~*kn 40; q" | Write-Host }
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+                if ($t) { Stop-Process -Id $t.Id -Force -ErrorAction SilentlyContinue }
+              }
+              if (Test-Path $cdbOut) { Get-Content $cdbOut | Select-String -Pattern 'CRASH' -Context 0,70 | ForEach-Object { $_.ToString() } }
               & "$dbg\gflags.exe" /p /disable kovalive_engine_test.exe | Out-Null
             } else {
               & .\kovalive_engine_test.exe -platform windows -o "$log,txt"

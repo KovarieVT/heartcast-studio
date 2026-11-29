@@ -659,12 +659,23 @@ bool Engine::setTransition(const QString &presetId, obs_data_t *settings) {
     }
     obs_source_t *trs = obs_source_create_private(id.toUtf8().constData(), "KovaLive Transition", st);
     if (!trs) { Q_EMIT engineError(tr("Transition type unavailable: %1").arg(presetId)); return false; }
-    obs_source_t *current = nullptr;
-    if (m_transition) current = obs_transition_get_active_source(m_transition);
-    if (current) { obs_transition_set(trs, current); obs_source_release(current); }
-    m_transition = trs;   // takes ownership of the creation reference
+    // Swap the way OBS's own UI does: swap_begin/end hold both transitions' locks so the
+    // render thread never sees a half-swapped output, and the new transition takes over
+    // whatever scene the old one is showing (even mid-transition).
+    OBSSourceAutoRelease old = obs_get_output_source(0);
+    if (old && obs_source_get_type(old) == OBS_SOURCE_TYPE_TRANSITION) {
+        obs_transition_swap_begin(trs, old);
+        obs_set_output_source(0, trs);
+        obs_transition_swap_end(trs, old);
+    } else {
+        if (m_transition) {
+            OBSSourceAutoRelease current = obs_transition_get_active_source(m_transition);
+            if (current) obs_transition_set(trs, current);
+        }
+        obs_set_output_source(0, trs);
+    }
+    m_transition = trs;   // takes ownership of the creation reference; releases the old one
     m_transitionPreset = preset;
-    obs_set_output_source(0, m_transition);
     return true;
 }
 
