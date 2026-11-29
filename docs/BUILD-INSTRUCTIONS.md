@@ -31,7 +31,9 @@ the same image OBS uses for its own builds:
    widgets, and that both VST hosts load.
 6. Downloads `vc_redist.x64.exe`, compiles `installer/KovaLive.iss` with Inno Setup 6.6+ and zips
    a portable build.
-7. On `v*` tags, publishes a GitHub Release plus `update.json`. The app's updater feed is set to
+7. The first time a new `APP_VERSION` is built on `main` (or when a `v*` tag is pushed), publishes
+   a GitHub Release with the installer, portable zip and `update.json`, using
+   `docs/releases/v<version>.md` as the notes. Later builds of the same version don't change it. The app's updater feed is set to
    `https://github.com/<you>/<repo>/releases/latest/download/update.json`.
 
 ## Option B: build by hand on Windows 10/11 (x64)

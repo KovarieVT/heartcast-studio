@@ -3,7 +3,8 @@
 #   • KovaLive.exe (Qt 6 + libobs), unit tests, best-effort engine smoke test
 #   • portable ZIP + Inno Setup installer (KovaLive-<ver>-Setup.exe)
 #   • optional Authenticode signing via Azure Artifact Signing (only when its secrets are configured)
-#   • on version tags (v*): a GitHub Release with an update.json feed for the in-app updater
+#   • a GitHub Release (installer, portable zip, update.json feed for the in-app updater) the
+#     first time a new APP_VERSION is built on main, or when a v* tag is pushed
 name: Windows build
 
 on:
@@ -33,7 +34,7 @@ jobs:
     runs-on: windows-2025-vs2026   # same image OBS uses for its own Windows builds
     timeout-minutes: 120
     permissions:
-      contents: write              # only used by the release step on version tags
+      contents: write              # only used by the release steps
     env:
       HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' }}
     steps:
@@ -287,12 +288,34 @@ jobs:
             dist/KovaLive-*-portable.zip
             dist/update.json
 
-      - name: Publish release (version tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      # A push to main publishes the release for its version the first time that version is
+      # built (later pushes of the same version leave the published release alone). Pushing a
+      # v* tag publishes or refreshes that tag's release.
+      - name: Is this version released yet?
+        id: rel
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.ver.outputs.version }}" --repo "${{ github.repository }}" *> $null
+          $exists = if ($LASTEXITCODE -eq 0) { 'true' } else { 'false' }
+          $global:LASTEXITCODE = 0
+          "exists=$exists" >> $env:GITHUB_OUTPUT
+          Write-Host "v${{ steps.ver.outputs.version }} released already: $exists"
+
+      - name: Publish release
+        if: >-
+          github.event_name == 'push' &&
+          (startsWith(github.ref, 'refs/tags/v') ||
+           (github.ref == 'refs/heads/main' && steps.rel.outputs.exists == 'false'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
           name: KovaLive! ${{ steps.ver.outputs.version }}
-          body_path: kovalive/docs/releases/${{ github.ref_name }}.md
+          body_path: kovalive/docs/releases/v${{ steps.ver.outputs.version }}.md
+          make_latest: true
           files: |
             dist/KovaLive-*-Setup.exe
             dist/KovaLive-*-portable.zip

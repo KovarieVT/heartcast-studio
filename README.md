@@ -19,6 +19,8 @@ plugins, 89 native widgets, 26 stinger transitions, and a window laid out like O
 
 ## Get the Windows .exe and installer
 
+**Download:** [latest release](https://github.com/KovarieVT/heartcast-studio/releases/latest) (`KovaLive-<version>-Setup.exe`).
+
 Windows binaries are built by GitHub Actions (`.github/workflows/windows-build.yml`):
 
 1. Open **Actions → Windows build → Run workflow** (or push to `main`). The first run compiles the
@@ -26,8 +28,10 @@ Windows binaries are built by GitHub Actions (`.github/workflows/windows-build.y
 2. Download the artifact **KovaLive-<version>-windows-x64**. It contains:
    * `KovaLive-<version>-Setup.exe`: the installer
    * `KovaLive-<version>-portable.zip`: unzip and run `bin\64bit\KovaLive.exe`
-3. Push a tag like `v0.2.0` to publish a GitHub Release. This also creates the `update.json` feed
-   that the in-app updater reads.
+3. The first build of a new version on `main` (the `APP_VERSION` in `CMakeLists.txt`) also
+   publishes a **GitHub Release** with the installer, the portable zip and the `update.json` feed
+   that the in-app updater reads: **[latest release](https://github.com/KovarieVT/heartcast-studio/releases/latest)**.
+   Put the release notes in `docs/releases/v<version>.md` before bumping the version.
 
 To build by hand on Windows, see [BUILD-INSTRUCTIONS](docs/BUILD-INSTRUCTIONS.md).
 
