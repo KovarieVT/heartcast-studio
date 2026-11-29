@@ -72,6 +72,16 @@ foreach ($p in @("$Out\obs-plugins\64bit\obs-vst.dll", "$Out\obs-plugins\64bit\o
     if ($LASTEXITCODE -ne 0) { throw "windeployqt failed for $p" }
   }
 }
+# Qt Multimedia ships its own FFmpeg DLLs with the same file names as OBS's (avcodec-61.dll …)
+# and windeployqt overwrites OBS's copies. OBS's build is the one the engine was compiled
+# against (with libvpx for transparent VP9 stingers, hardware decoders, etc.), so put it back.
+# Qt's FFmpeg plugin works with OBS's build of the same FFmpeg major version.
+$ffmpegDlls = Get-ChildItem "$ObsInstall\bin\64bit" -File | Where-Object { $_.Name -match '^(avcodec|avformat|avutil|avfilter|avdevice|swscale|swresample|postproc)-\d+\.dll$' }
+foreach ($f in $ffmpegDlls) {
+  $dest = Join-Path $bin $f.Name
+  if ((Test-Path $dest) -and ((Get-FileHash $dest).Hash -ne (Get-FileHash $f.FullName).Hash)) { Write-Host "Restoring OBS's $($f.Name) (windeployqt replaced it)" }
+  Copy-Item $f.FullName $dest -Force
+}
 
 # 4) app data + docs (+ HTML render of the user guide for the installer's finish page)
 New-Item -ItemType Directory -Force "$Out\data\kovalive" | Out-Null

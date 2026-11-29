@@ -82,7 +82,8 @@ jobs:
           $dist = "${{ github.workspace }}/obs-dist"
           cmake --preset windows-x64 `
             -DENABLE_FRONTEND=OFF -DENABLE_BROWSER=OFF -DENABLE_SCRIPTING=OFF -DENABLE_WEBSOCKET=OFF `
-            -DVIRTUALCAM_GUID="$env:VIRTUALCAM_GUID"
+            -DVIRTUALCAM_GUID="$env:VIRTUALCAM_GUID" `
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF   # newer MSVC warns (C4244) in untouched OBS 32.2.2 code
           cmake --build --preset windows-x64 --config RelWithDebInfo
           # runtime files (DLLs, plugins, data)
           cmake --install build_x64 --config RelWithDebInfo --prefix $dist
