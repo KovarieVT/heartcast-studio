@@ -32,6 +32,8 @@ jobs:
   windows-x64:
     runs-on: windows-2025-vs2026   # same image OBS uses for its own Windows builds
     timeout-minutes: 120
+    permissions:
+      contents: write              # only used by the release step on version tags
     env:
       HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' }}
     steps:
@@ -289,6 +291,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: KovaLive! ${{ steps.ver.outputs.version }}
+          body_path: kovalive/docs/releases/${{ github.ref_name }}.md
           files: |
             dist/KovaLive-*-Setup.exe
             dist/KovaLive-*-portable.zip
